@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-alabaster: #FBF9F6;
+  --color-cream: #F3EEE8;
+  --color-cream-dark: #EAE2D9;
+  --color-border-warm: #EAE4DC;
+  --color-accent: #F26522;
+  --color-accent-hover: #D95316;
+  --color-accent-soft: #FFF1EA;
+  --color-charcoal: #1A1A1A;
+  --color-muted: #666666;
+  --color-obsidian: #141414;
+
+  --font-sans: var(--font-vazirmatn), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #FBF9F6;
+    color: #1A1A1A;
+  }
+
+  body {
+    background-color: #FBF9F6;
+    color: #1A1A1A;
+    font-family: var(--font-vazirmatn), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle luxury card hover shadow */
+.vip-card-shadow {
+  box-shadow: 0 4px 24px -6px rgba(26, 26, 26, 0.05), 0 1px 2px rgba(26, 26, 26, 0.03);
+}
+.vip-card-shadow:hover {
+  box-shadow: 0 16px 36px -10px rgba(26, 26, 26, 0.1), 0 4px 12px -4px rgba(242, 101, 34, 0.08);
+}
+
+/* Subtle orange glow for category cards */
+.category-card-glow {
+  box-shadow: 0 12px 32px -12px rgba(26, 26, 26, 0.14), 0 4px 14px -6px rgba(242, 101, 34, 0.14);
+}
+.category-card-glow:hover {
+  box-shadow: 0 20px 44px -12px rgba(26, 26, 26, 0.2), 0 8px 24px -6px rgba(242, 101, 34, 0.24);
+}
+
+/* Interactive 3D Lookbook Stage & Thick Architectural Podium */
+.lookbook-stage {
+  perspective: 1250px;
+  transform-style: preserve-3d;
+  touch-action: pan-y;
+}
+
+.lookbook-orbit-item {
+  position: absolute;
+  left: 50%;
+  transition:
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, filter;
+  user-select: none;
+}
+
+.podium-cylinder-wall {
+  background: linear-gradient(
+    90deg,
+    #B0A69B 0%,
+    #D6CEC4 16%,
+    #F3EFE9 38%,
+    #D2C9BE 64%,
+    #AFA599 86%,
+    #988E83 100%
+  );
+}
+
+.podium-cylinder-cap {
+  background: linear-gradient(
+    90deg,
+    #ABA196 0%,
+    #CFC7BD 18%,
+    #EBE5DD 40%,
+    #CAC1B6 65%,
+    #A79D91 86%,
+    #91877C 100%
+  );
+  box-shadow:
+    inset 0 -8px 16px rgba(0, 0, 0, 0.2),
+    0 18px 36px rgba(0, 0, 0, 0.18);
+}
+
+.podium-surface-top {
+  background: radial-gradient(
+    ellipse 74% 64% at 50% 42%,
+    #FFFFFF 0%,
+    #F7F3EE 58%,
+    #E7DFD5 100%
+  );
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.96),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.07);
+}
