@@ -34,7 +34,6 @@ export function Hero() {
             height={756}
             priority
             fetchPriority="high"
-            quality={95}
             sizes="(max-width: 1344px) 100vw, 1344px"
             className="w-full h-auto block select-none"
           />
@@ -114,7 +113,6 @@ export function Hero() {
             height={1344}
             priority
             fetchPriority="high"
-            quality={95}
             sizes="100vw"
             className="w-full h-auto block select-none"
           />

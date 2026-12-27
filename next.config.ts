@@ -4,6 +4,8 @@ const backendUrl = process.env.LARAVEL_BACKEND_URL?.replace(/\/$/, '');
 
 const nextConfig: NextConfig = {
   images: {
+    unoptimized: true,
+    qualities: [75, 90, 95],
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {

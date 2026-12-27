@@ -16,7 +16,6 @@ export function PromoBanner() {
           alt="حراج فصلی پوشاک مردانه VIP با ۳۰ درصد تخفیف"
           width={1493}
           height={640}
-          quality={95}
           sizes="(max-width: 1320px) 100vw, 1320px"
           className="w-full h-auto block select-none"
         />
@@ -59,7 +58,6 @@ export function PromoBanner() {
           alt="حراج فصلی پوشاک مردانه VIP با ۳۰ درصد تخفیف"
           width={1493}
           height={640}
-          quality={95}
           sizes="100vw"
           className="w-full h-auto block"
         />
