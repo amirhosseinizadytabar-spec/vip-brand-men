@@ -18,7 +18,6 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
     background-color: #FBF9F6;
     color: #1A1A1A;
   }
@@ -60,20 +59,18 @@
 
 /* Interactive 3D Lookbook Stage & Thick Architectural Podium */
 .lookbook-stage {
-  perspective: 1250px;
-  transform-style: preserve-3d;
   touch-action: pan-y;
+  contain: layout style;
 }
 
-.lookbook-orbit-item {
+.lookbook-orbit-gpu {
   position: absolute;
   left: 50%;
-  transition:
-    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    bottom 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    filter 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform, filter;
+  bottom: 0;
+  transform-origin: bottom center;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   user-select: none;
 }
 

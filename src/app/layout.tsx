@@ -7,6 +7,7 @@ import { Footer } from '@/components/Footer';
 import { CartDrawer } from '@/components/CartDrawer';
 import { SearchModal } from '@/components/SearchModal';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
+import { SmoothScroll } from '@/components/SmoothScroll';
 import { SITE_CONFIG } from '@/data/mockData';
 
 const vazirmatn = Vazirmatn({
@@ -77,6 +78,7 @@ export default function RootLayout({
     <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${playfair.variable}`}>
       <body className="min-h-screen flex flex-col bg-[#FBF9F6] text-[#1A1A1A] selection:bg-[#F26522] selection:text-white">
         <StoreProvider>
+          <SmoothScroll />
           <Header />
           <main className="flex-1">{children}</main>
           <Footer />

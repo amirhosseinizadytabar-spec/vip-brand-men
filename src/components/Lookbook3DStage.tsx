@@ -114,103 +114,17 @@ const LOOKBOOK_STYLES: LookbookStyle[] = [
   },
 ];
 
-export function Lookbook3DStage() {
-  const { addToCart } = useStore();
-  const count = LOOKBOOK_STYLES.length;
-  const [step, setStep] = useState(3); // Start with LOOK 04 centered
-  const [autoplay, setAutoplay] = useState(true);
-  const [pausedByInteraction, setPausedByInteraction] = useState(false);
-  const [stageWidth, setStageWidth] = useState(1120);
-  const [modalLook, setModalLook] = useState<LookbookStyle | null>(null);
-  const [selectedSize, setSelectedSize] = useState('L');
+function getStageGeometry(width: number) {
+  const isMobile = width < 640;
+  const isTablet = width >= 640 && width < 960;
 
-  const stageRef = useRef<HTMLDivElement>(null);
-  const dragStartXRef = useRef<number | null>(null);
-
-  const activeIndex = ((step % count) + count) % count;
-  const currentLook = LOOKBOOK_STYLES[activeIndex];
-
-  const goNext = useCallback(() => setStep((s) => s + 1), []);
-  const goPrev = useCallback(() => setStep((s) => s - 1), []);
-
-  const goToIndex = useCallback(
-    (targetIdx: number) => {
-      setStep((prevStep) => {
-        const curr = ((prevStep % count) + count) % count;
-        let diff = targetIdx - curr;
-        if (diff > count / 2) diff -= count;
-        if (diff < -count / 2) diff += count;
-        return prevStep + diff;
-      });
-    },
-    [count]
-  );
-
-  // Measure stage container responsively
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    setStageWidth(el.getBoundingClientRect().width || 1120);
-
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.contentRect.width > 0) {
-          setStageWidth(entry.contentRect.width);
-        }
-      }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // Autoplay timer
-  useEffect(() => {
-    if (!autoplay || pausedByInteraction || modalLook) return;
-    const id = window.setInterval(() => {
-      setStep((s) => s + 1);
-    }, 4600);
-    return () => window.clearInterval(id);
-  }, [autoplay, pausedByInteraction, modalLook]);
-
-  // Pointer drag / swipe handling
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    dragStartXRef.current = e.clientX;
-    setPausedByInteraction(true);
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragStartXRef.current === null) return;
-    const deltaX = e.clientX - dragStartXRef.current;
-    if (Math.abs(deltaX) > 36) {
-      if (deltaX > 0) goPrev();
-      else goNext();
-    }
-    dragStartXRef.current = null;
-    setPausedByInteraction(false);
-  };
-
-  // Keyboard navigation
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'ArrowRight') goPrev();
-    else if (e.key === 'ArrowLeft') goNext();
-  };
-
-  // =========================================================================
-  // Exact 3D Stage & Podium Geometry (100% mathematically planted on podium)
-  // =========================================================================
-  const isMobile = stageWidth < 640;
-  const isTablet = stageWidth >= 640 && stageWidth < 960;
-
-  // Generous wide stage podium on mobile so front & side models stand firmly ON the podium
   const podiumWidth = isMobile
-    ? Math.max(stageWidth * 1.28, 470)
+    ? Math.max(width * 1.28, 470)
     : isTablet
-      ? Math.min(stageWidth * 0.96, 860)
-      : Math.min(stageWidth * 0.92, 1080);
+      ? Math.min(width * 0.96, 860)
+      : Math.min(width * 0.92, 1080);
 
   const podiumHeight = isMobile ? 225 : isTablet ? 245 : 265;
-  // Thicker architectural 3D cylindrical podium rim (fixes thin-disc look)
   const rimThickness = isMobile ? 42 : isTablet ? 48 : 56;
   const podiumBottom = isMobile ? 64 : 78;
 
@@ -218,10 +132,8 @@ export function Lookbook3DStage() {
   const podiumRy = podiumHeight / 2;
   const podiumCenterY = podiumBottom + podiumRy;
 
-  // Inner foot orbit ellipse strictly inside the podium top ellipse at EVERY angle:
-  // (orbitRx / podiumRx)^2 + (orbitRy / podiumRy)^2 <= 0.72 -> feet NEVER leave the stage!
   const orbitRx = isMobile
-    ? Math.min(stageWidth * 0.37, podiumRx * 0.62)
+    ? Math.min(width * 0.37, podiumRx * 0.62)
     : isTablet
       ? podiumRx * 0.7
       : podiumRx * 0.74;
@@ -230,6 +142,231 @@ export function Lookbook3DStage() {
   const modelHeight = isMobile ? 300 : isTablet ? 355 : 410;
   const modelWidth = isMobile ? 160 : isTablet ? 195 : 230;
   const stageHeight = isMobile ? 515 : isTablet ? 575 : 635;
+
+  return {
+    isMobile,
+    podiumWidth,
+    podiumHeight,
+    rimThickness,
+    podiumBottom,
+    podiumRx,
+    podiumRy,
+    podiumCenterY,
+    orbitRx,
+    orbitRy,
+    modelHeight,
+    modelWidth,
+    stageHeight,
+  };
+}
+
+export function Lookbook3DStage() {
+  const { addToCart } = useStore();
+  const count = LOOKBOOK_STYLES.length;
+
+  const [activeIndex, setActiveIndex] = useState(3);
+  const [autoplay, setAutoplay] = useState(true);
+  const [stageWidth, setStageWidth] = useState(1120);
+  const [modalLook, setModalLook] = useState<LookbookStyle | null>(null);
+  const [selectedSize, setSelectedSize] = useState('L');
+
+  // Continuous physics refs (60/120fps GPU transforms, zero React re-renders per frame!)
+  const currentStepRef = useRef(3);
+  const targetStepRef = useRef(3);
+  const isHoveredRef = useRef(false);
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartYRef = useRef(0);
+  const dragStartStepRef = useRef(3);
+  const dragAxisLockedRef = useRef<'none' | 'x' | 'y'>('none');
+  const didDragMoveRef = useRef(false);
+  const lastActiveIdxRef = useRef(3);
+  const geomRef = useRef(getStageGeometry(1120));
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLElement | null)[]>([]);
+  const shadowRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const ctaRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const geom = getStageGeometry(stageWidth);
+  geomRef.current = geom;
+
+  // Apply GPU-only 3D ellipse transforms directly to DOM nodes (zero layout thrash!)
+  const paintOrbit = useCallback((stepVal: number) => {
+    const g = geomRef.current;
+    const nearestInt = Math.round(stepVal);
+    const nearestIdx = ((nearestInt % count) + count) % count;
+
+    if (nearestIdx !== lastActiveIdxRef.current) {
+      lastActiveIdxRef.current = nearestIdx;
+      setActiveIndex(nearestIdx);
+    }
+
+    for (let idx = 0; idx < count; idx++) {
+      const node = itemRefs.current[idx];
+      if (!node) continue;
+
+      const angle = ((idx - stepVal) / count) * Math.PI * 2;
+      const sinA = Math.sin(angle);
+      const cosA = Math.cos(angle);
+      const depth = (cosA + 1) / 2; // 0 (back) -> 1 (front)
+
+      // Pure GPU translate3d from bottom:0 anchor — NEVER mutates CSS `bottom` during animation!
+      const x = g.orbitRx * sinA;
+      const feetY = -(g.podiumCenterY - g.orbitRy * cosA);
+      const scale = g.isMobile ? 0.64 + 0.36 * depth : 0.68 + 0.32 * depth;
+      const zIndex = Math.round(20 + 60 * depth);
+      const opacity = 0.58 + 0.42 * Math.pow(depth, 0.75);
+
+      node.style.transform = `translate3d(calc(-50% + ${x.toFixed(2)}px), ${feetY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+      node.style.zIndex = String(zIndex);
+      node.style.opacity = opacity.toFixed(3);
+
+      const shadowNode = shadowRefs.current[idx];
+      if (shadowNode) {
+        shadowNode.style.opacity = (0.14 + 0.34 * depth).toFixed(3);
+      }
+
+      const ctaNode = ctaRefs.current[idx];
+      if (ctaNode) {
+        // Show CTA smoothly only when model is solidly centered at front (cosA > 0.96)
+        const ctaAlpha = Math.max(0, Math.min(1, (cosA - 0.92) / 0.07));
+        ctaNode.style.opacity = ctaAlpha.toFixed(3);
+        ctaNode.style.transform = `translate3d(-50%, ${((1 - ctaAlpha) * 12).toFixed(1)}px, 0)`;
+        ctaNode.style.pointerEvents = ctaAlpha > 0.75 ? 'auto' : 'none';
+      }
+    }
+  }, [count]);
+
+  const goNext = useCallback(() => {
+    targetStepRef.current = Math.round(targetStepRef.current) + 1;
+  }, []);
+
+  const goPrev = useCallback(() => {
+    targetStepRef.current = Math.round(targetStepRef.current) - 1;
+  }, []);
+
+  const goToIndex = useCallback(
+    (targetIdx: number) => {
+      const base = Math.round(targetStepRef.current);
+      const curr = ((base % count) + count) % count;
+      let diff = targetIdx - curr;
+      if (diff > count / 2) diff -= count;
+      if (diff < -count / 2) diff += count;
+      targetStepRef.current = base + diff;
+    },
+    [count]
+  );
+
+  // Measure stage container responsively
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const initialW = el.getBoundingClientRect().width || 1120;
+    setStageWidth(initialW);
+    geomRef.current = getStageGeometry(initialW);
+    paintOrbit(currentStepRef.current);
+
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          const w = entry.contentRect.width;
+          setStageWidth(w);
+          geomRef.current = getStageGeometry(w);
+          paintOrbit(currentStepRef.current);
+        }
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [paintOrbit]);
+
+  // Continuous 60/120fps damped animation loop (true curved circular motion, zero jumps!)
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const diff = targetStepRef.current - currentStepRef.current;
+      if (Math.abs(diff) > 0.0004) {
+        // Exponential frame-rate-independent smoothing (faster during live drag, silky smooth on release)
+        const responsiveness = isDraggingRef.current ? 18 : 7.2;
+        const factor = 1 - Math.exp(-dt * responsiveness);
+        currentStepRef.current += diff * factor;
+        paintOrbit(currentStepRef.current);
+      } else if (diff !== 0) {
+        currentStepRef.current = targetStepRef.current;
+        paintOrbit(currentStepRef.current);
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    paintOrbit(currentStepRef.current);
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [paintOrbit]);
+
+  // Autoplay interval (pauses cleanly on hover, drag, or open modal)
+  useEffect(() => {
+    if (!autoplay || modalLook) return;
+    const id = window.setInterval(() => {
+      if (!isHoveredRef.current && !isDraggingRef.current) {
+        targetStepRef.current = Math.round(targetStepRef.current) + 1;
+      }
+    }, 4800);
+    return () => window.clearInterval(id);
+  }, [autoplay, modalLook]);
+
+  // Live 1:1 Pointer Drag with smart horizontal vs vertical scroll axis lock
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    isDraggingRef.current = true;
+    didDragMoveRef.current = false;
+    dragAxisLockedRef.current = 'none';
+    dragStartXRef.current = e.clientX;
+    dragStartYRef.current = e.clientY;
+    dragStartStepRef.current = currentStepRef.current;
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return;
+    const dx = e.clientX - dragStartXRef.current;
+    const dy = e.clientY - dragStartYRef.current;
+
+    if (dragAxisLockedRef.current === 'none') {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      dragAxisLockedRef.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+
+    if (dragAxisLockedRef.current === 'y') {
+      // User is vertically scrolling the page — release carousel drag immediately!
+      isDraggingRef.current = false;
+      targetStepRef.current = Math.round(currentStepRef.current);
+      return;
+    }
+
+    didDragMoveRef.current = true;
+    const pixelsPerStep = geomRef.current.isMobile ? 135 : 190;
+    targetStepRef.current = dragStartStepRef.current - dx / pixelsPerStep;
+  };
+
+  const finishDrag = () => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    dragAxisLockedRef.current = 'none';
+    targetStepRef.current = Math.round(targetStepRef.current);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') goPrev();
+    else if (e.key === 'ArrowLeft') goNext();
+  };
+
+  const currentLook = LOOKBOOK_STYLES[activeIndex];
 
   const handleAddLookToCart = () => {
     if (!modalLook) return;
@@ -291,16 +428,19 @@ export function Lookbook3DStage() {
         role="region"
         tabIndex={0}
         aria-label="کاروسل سه‌بعدی استایل‌های VIP"
-        onMouseEnter={() => setPausedByInteraction(true)}
-        onMouseLeave={() => setPausedByInteraction(false)}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={() => {
-          dragStartXRef.current = null;
-          setPausedByInteraction(false);
+        onMouseEnter={() => {
+          isHoveredRef.current = true;
         }}
+        onMouseLeave={() => {
+          isHoveredRef.current = false;
+          finishDrag();
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
         onKeyDown={handleKeyDown}
-        style={{ height: `${stageHeight}px` }}
+        style={{ height: `${geom.stageHeight}px` }}
         className="lookbook-stage relative mx-auto w-full max-w-[1260px] cursor-grab active:cursor-grabbing focus:outline-none"
       >
         {/* Solid Architectural Thick 3D Cylindrical Stage Podium */}
@@ -308,153 +448,113 @@ export function Lookbook3DStage() {
           aria-hidden="true"
           className="pointer-events-none absolute left-1/2 -translate-x-1/2"
           style={{
-            width: `${podiumWidth}px`,
-            height: `${podiumHeight}px`,
-            bottom: `${podiumBottom}px`,
+            width: `${geom.podiumWidth}px`,
+            height: `${geom.podiumHeight}px`,
+            bottom: `${geom.podiumBottom}px`,
           }}
         >
-          {/* Rich Ambient Ground Shadow beneath cylinder */}
+          {/* Ambient Ground Shadow beneath cylinder */}
           <div
-            className="absolute inset-x-4 rounded-[50%] bg-black/22 blur-2xl"
+            className="absolute inset-x-4 rounded-[50%] bg-black/20 blur-2xl"
             style={{
-              height: `${Math.round(podiumHeight * 0.48)}px`,
-              bottom: `-${rimThickness + 24}px`,
+              height: `${Math.round(geom.podiumHeight * 0.46)}px`,
+              bottom: `-${geom.rimThickness + 22}px`,
             }}
           />
 
-          {/* Bottom Curved Cylinder Cap (creates true thick 3D front edge) */}
+          {/* Bottom Curved Cylinder Cap */}
           <div
             className="podium-cylinder-cap absolute inset-0 rounded-[50%]"
             style={{
-              transform: `translateY(${rimThickness}px)`,
+              transform: `translate3d(0, ${geom.rimThickness}px, 0)`,
             }}
           />
 
-          {/* Vertical Cylindrical Side Wall connecting left & right edges smoothly */}
+          {/* Vertical Cylindrical Side Wall */}
           <div
             className="podium-cylinder-wall absolute left-0 right-0"
             style={{
-              top: `${podiumRy}px`,
-              height: `${rimThickness}px`,
+              top: `${geom.podiumRy}px`,
+              height: `${geom.rimThickness}px`,
             }}
           />
 
           {/* Top Podium Surface with Crisp Bevel Highlight */}
           <div className="podium-surface-top absolute inset-0 rounded-[50%] border-2 border-white/95">
-            {/* Subtle inner decorative stage ring */}
             <div className="absolute inset-5 sm:inset-7 rounded-[50%] border border-[#DDD5CA]/60" />
           </div>
         </div>
 
-        {/* 7 Interactive 3D Orbiting Full-Body Models */}
+        {/* 7 GPU-Composited 60fps Orbiting Models */}
         <div className="relative w-full h-full">
-          {LOOKBOOK_STYLES.map((look, idx) => {
-            const angle = ((idx - step) / count) * Math.PI * 2;
-            const sinA = Math.sin(angle);
-            const cosA = Math.cos(angle);
-            const depth = (cosA + 1) / 2; // 0 (back) -> 1 (front active)
-
-            // Exact foot position strictly inside podium top ellipse
-            const x = orbitRx * sinA;
-            const feetBottom = podiumCenterY - orbitRy * cosA;
-            const z = (isMobile ? 65 : 105) * cosA;
-
-            const scale = isMobile
-              ? 0.64 + 0.36 * depth
-              : 0.68 + 0.32 * depth;
-            const zIndex = Math.round(20 + 60 * depth);
-            const blur = depth > 0.97 ? 0 : Math.pow(1 - depth, 1.35) * (isMobile ? 2.6 : 3.4);
-            const brightness = 0.88 + 0.12 * depth;
-            const isActive = idx === activeIndex;
-
-            const castRotateZ = -12 - 18 * sinA;
-            const castScaleY = 0.42 + 0.2 * depth;
-            const castOpacity = 0.06 + 0.22 * depth;
-            const castBlur = 7.5 - 3.5 * depth;
-
-            return (
-              <article
-                key={look.id}
-                aria-label={`${look.lookNumber} - ${look.title}`}
-                aria-current={isActive ? 'true' : undefined}
-                onClick={(e) => {
-                  if ((e.target as HTMLElement).closest('button')) return;
-                  if (!isActive) goToIndex(idx);
-                }}
-                className="lookbook-orbit-item"
-                style={{
-                  bottom: `${feetBottom.toFixed(1)}px`,
-                  transform: `translate(-50%, 0%) translate3d(${x.toFixed(1)}px, 0px, ${z.toFixed(1)}px) scale(${scale.toFixed(3)})`,
-                  transformOrigin: 'bottom center',
-                  zIndex,
-                  filter: `blur(${blur.toFixed(2)}px) brightness(${brightness.toFixed(2)})`,
-                  cursor: isActive ? 'default' : 'pointer',
-                }}
+          {LOOKBOOK_STYLES.map((look, idx) => (
+            <article
+              key={look.id}
+              ref={(el) => {
+                itemRefs.current[idx] = el;
+              }}
+              aria-label={`${look.lookNumber} - ${look.title}`}
+              aria-current={idx === activeIndex ? 'true' : undefined}
+              onClick={(e) => {
+                if (didDragMoveRef.current) return;
+                if ((e.target as HTMLElement).closest('button')) return;
+                if (idx !== activeIndex) goToIndex(idx);
+              }}
+              className="lookbook-orbit-gpu"
+              style={{
+                cursor: idx === activeIndex ? 'default' : 'pointer',
+              }}
+            >
+              <div
+                className="relative flex items-end justify-center"
+                style={{ height: `${geom.modelHeight}px`, width: `${geom.modelWidth}px` }}
               >
+                {/* Clean GPU Radial Contact Shadow beneath shoes (zero expensive SVG/img blur) */}
                 <div
-                  className="relative flex items-end justify-center"
-                  style={{ height: `${modelHeight}px`, width: `${modelWidth}px` }}
+                  ref={(el) => {
+                    shadowRefs.current[idx] = el;
+                  }}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded-[50%]"
+                  style={{
+                    width: `${Math.round(geom.modelWidth * 0.78)}px`,
+                    height: '26px',
+                    background:
+                      'radial-gradient(ellipse at center, rgba(20,20,20,0.52) 0%, rgba(20,20,20,0.22) 45%, rgba(20,20,20,0) 76%)',
+                  }}
+                />
+
+                {/* Pre-decoded Full-Body Transparent VIP Model Image */}
+                <img
+                  src={look.image}
+                  alt={look.title}
+                  draggable={false}
+                  loading="eager"
+                  decoding="async"
+                  className="relative z-10 h-full w-auto max-w-full object-contain object-bottom"
+                />
+
+                {/* Active Floating CTA Pill */}
+                <button
+                  ref={(el) => {
+                    ctaRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedSize('L');
+                    setModalLook(look);
+                  }}
+                  aria-label={`خرید این استایل: ${look.title}`}
+                  className="absolute bottom-5 left-1/2 z-20 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#1A1A1A] hover:bg-[#F26522] px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xl transition-colors duration-200 cursor-pointer"
+                  style={{ opacity: 0, pointerEvents: 'none' }}
                 >
-                  {/* Contact Ambient Occlusion Shadow right under both shoes */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-[50%] bg-black blur-md transition-opacity duration-500"
-                    style={{
-                      width: `${Math.round(modelWidth * 0.68)}px`,
-                      height: '18px',
-                      opacity: (0.42 * depth).toFixed(2),
-                    }}
-                  />
-
-                  {/* Subtle Perspective Cast Silhouette Shadow on podium floor */}
-                  <img
-                    src={look.image}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    className="pointer-events-none absolute bottom-0 left-1/2 h-full w-auto max-w-none object-contain object-bottom"
-                    style={{
-                      transformOrigin: 'bottom center',
-                      transform: `translate(-50%, 2px) rotateX(76deg) rotateZ(${castRotateZ.toFixed(1)}deg) scaleY(${castScaleY.toFixed(2)})`,
-                      opacity: castOpacity.toFixed(2),
-                      filter: `blur(${castBlur.toFixed(1)}px) brightness(0)`,
-                    }}
-                  />
-
-                  {/* Crisp Full-Body Transparent VIP Model Image */}
-                  <img
-                    src={look.image}
-                    alt={look.title}
-                    draggable={false}
-                    loading={isActive ? 'eager' : 'lazy'}
-                    className="relative z-10 h-full w-auto max-w-full object-contain object-bottom drop-shadow-[0_10px_18px_rgba(20,20,20,0.16)]"
-                  />
-
-                  {/* Active Floating CTA Pill */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedSize('L');
-                      setModalLook(look);
-                    }}
-                    aria-label={`خرید این استایل: ${look.title}`}
-                    className="absolute bottom-5 left-1/2 z-20 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#1A1A1A] hover:bg-[#F26522] px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xl transition-all duration-300 cursor-pointer"
-                    style={{
-                      opacity: isActive ? 1 : 0,
-                      transform: isActive
-                        ? 'translate(-50%, 0)'
-                        : 'translate(-50%, 14px)',
-                      pointerEvents: isActive ? 'auto' : 'none',
-                    }}
-                  >
-                    <span>خرید این استایل</span>
-                    <ShoppingBag className="w-4 h-4" />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+                  <span>خرید این استایل</span>
+                  <ShoppingBag className="w-4 h-4" />
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
       </div>
 
@@ -532,6 +632,7 @@ export function Lookbook3DStage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="lookbook-modal-title"
+          data-lenis-prevent
           className="fixed inset-0 z-[75] flex items-center justify-center p-4"
         >
           <div

@@ -41,6 +41,7 @@ export function CartDrawer() {
 
       <aside
         aria-label="سبد خرید"
+        data-lenis-prevent
         className={`absolute top-0 left-0 bottom-0 w-full max-w-[420px] bg-[#FBF9F6] shadow-2xl border-r border-[#EAE4DC] flex flex-col transition-transform duration-300 ${
           isCartOpen ? 'translate-x-0' : '-translate-x-full'
         }`}

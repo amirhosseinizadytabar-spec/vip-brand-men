@@ -214,6 +214,7 @@ export function Header() {
           }`}
         />
         <aside
+          data-lenis-prevent
           className={`absolute top-0 right-0 bottom-0 w-[84%] max-w-[340px] bg-[#FBF9F6] shadow-2xl border-l border-[#EAE4DC] flex flex-col transition-transform duration-300 ${
             mobileOpen ? 'translate-x-0' : 'translate-x-full'
           }`}

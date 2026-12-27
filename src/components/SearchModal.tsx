@@ -52,6 +52,7 @@ export function SearchModal() {
         role="dialog"
         aria-modal="true"
         aria-label="جستجو در فروشگاه VIP"
+        data-lenis-prevent
         className="relative w-full max-w-2xl rounded-3xl bg-[#FBF9F6] border border-[#EAE4DC] shadow-2xl overflow-hidden"
       >
         <div className="flex items-center gap-3 px-5 py-4 bg-white border-b border-[#EAE4DC]">
